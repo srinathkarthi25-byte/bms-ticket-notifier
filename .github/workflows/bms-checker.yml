@@ -1,6 +1,8 @@
 name: BMS Ticket Checker
 
 on:
+  push:
+    branches: [main]
   schedule:
     # GitHub Actions schedules are not guaranteed to run at the exact minute.
     - cron: '*/5 * * * *'
