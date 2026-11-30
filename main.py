@@ -33,7 +33,7 @@ RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 RESEND_TO_EMAIL = os.getenv("RESEND_TO_EMAIL", "")
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "aviiciii@resend.dev")
 
-STATE_FILE = "bms_state.json"
+STATE_FILE = os.getenv("STATE_FILE", "bms_state.json")
 
 # ──────────────────────────────────────────────────────────────────────
 # CONSTANTS
@@ -69,6 +69,7 @@ REGION_MAP = {
     "kolkata":    ("KOLK",   "kolkata",    "22.573", "88.364", "tun"),
     "pune":       ("PUNE",   "pune",       "18.520", "73.856", "te2"),
     "kochi":      ("KOCH",   "kochi",      "9.932",  "76.267", "t9z"),
+    "coimbatore": ("COIM",   "coimbatore", "11.0168", "76.9558", "t9ywx"),
 }
 
 
@@ -522,6 +523,39 @@ def send_email(subject, changes, shows, movie_info):
 
 
 # ──────────────────────────────────────────────────────────────────────
+# TELEGRAM NOTIFICATION
+# ──────────────────────────────────────────────────────────────────────
+def send_telegram(subject, changes, shows, movie_info):
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        print("  ⚠️  Skipping Telegram — TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing.")
+        sys.exit(1)
+    lines = [f"🎬 {movie_info.get('name', 'BMS Ticket Alert')}", subject, ""]
+    lines.extend(changes or ["A booking status update was detected."])
+    lines.append("")
+    if shows:
+        lines.append("Current Broadway showtimes:")
+        for show in shows:
+            categories = ", ".join(f"{cat.name} ₹{cat.price} ({_cat_status_label(cat.status)})" for cat in show.categories)
+            lines.append(f"• {show.venue_name} — {show.time} [{show.date_code}]")
+            if categories: lines.append(f"  {categories}")
+    else:
+        lines.append("No showtimes are listed yet. Open BookMyShow to check:")
+    lines.append("")
+    lines.append(f"Checked: {datetime.now().strftime('%d %b %Y, %I:%M %p')}")
+    try:
+        response = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat_id, "text": "\n".join(lines), "disable_web_page_preview": True}, timeout=15)
+        if response.status_code == 200 and response.json().get("ok"):
+            print("  ✅ Telegram alert sent.")
+        else:
+            print(f"  ❌ Telegram API {response.status_code}: {response.text}")
+            sys.exit(1)
+    except requests.RequestException as error:
+        print(f"  ❌ Telegram send failed: {error}")
+        sys.exit(1)
+
+# ──────────────────────────────────────────────────────────────────────
 # MAIN
 # ──────────────────────────────────────────────────────────────────────
 def main():
@@ -573,8 +607,7 @@ def main():
         all_shows.extend(parse_shows(data))
 
     if not all_shows:
-        print("  ❌ No showtimes found.")
-        sys.exit(0)
+        print("  ℹ️  No showtimes found yet; still checking whether the date has opened.")
 
     print(f"  🎬 {movie_info['name']}  {movie_info['language']}")
 
@@ -601,7 +634,7 @@ def main():
         print(f"\n  ⚡ {len(changes)} change(s) detected:")
         for c in changes:
             print(f"     {c}")
-        send_email(
+        send_telegram(
             f"BMS Alert: {movie_info['name']} - {len(changes)} change(s)",
             changes, filtered, movie_info,
         )
