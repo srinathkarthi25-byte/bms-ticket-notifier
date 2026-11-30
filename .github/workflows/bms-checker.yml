@@ -27,7 +27,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Check Avengers: Doomsday
+      - name: "Check Avengers: Doomsday"
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -36,7 +36,7 @@ jobs:
           BMS_DATES="20261225" BMS_THEATRE="Broadway" \
           STATE_FILE="bms_state_doomsday.json" uv run main.py
 
-      - name: Check Dune: Part Three
+      - name: "Check Dune: Part Three"
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
