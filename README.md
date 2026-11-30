@@ -1,69 +1,34 @@
-# BMS Ticket Notifier
+# BookMyShow Telegram Ticket Notifier
 
-Automatically monitors [BookMyShow](https://in.bookmyshow.com) for ticket availability and sends you an email alert when something changes.
+Monitors BookMyShow movie booking status and sends Telegram alerts when a watched date opens, new showtimes appear, or a sold-out category becomes available.
 
-Runs every n minutes via GitHub Actions. (You can set it via cron jobs, tho GH Actions doesn't kick in accurately)
+This fork is configured for:
+- Avengers: Doomsday — Coimbatore — 25 December 2026
+- Dune: Part Three — Coimbatore — 25 December 2026
+- Theatre filter: Broadway Cinemas
 
-## How It Works
+## Telegram setup
 
-1. Fetches showtimes from the BookMyShow API for a given movie URL
-2. Compares results with the previous check (stored in `bms_state.json`)
-3. Sends an HTML email via [Resend](https://resend.com) if anything changed (new shows, dates opening, availability updates)
+In your GitHub repository, open **Settings → Secrets and variables → Actions → Secrets** and add:
 
-## Setup
+| Secret | Value |
+|--------|-------|
+| `TELEGRAM_BOT_TOKEN` | Your bot token from @BotFather |
+| `TELEGRAM_CHAT_ID` | Your Telegram chat ID |
 
-### 1. Fork this repository
+Never put your bot token directly in source code or share it publicly.
 
-### 2. Set GitHub Secrets
+## Run the checker
 
-Go to **Settings → Secrets and variables → Actions** and add:
+1. Open the repository's **Actions** tab.
+2. Select **BMS Ticket Checker**.
+3. Click **Run workflow** and confirm.
+4. Open the run to see whether both movie checks completed successfully.
 
-| Secret | Description |
-|--------|-------------|
-| `RESEND_API_KEY` | API key from [resend.com](https://resend.com) |
-| `RESEND_FROM_EMAIL` | Email address to send notifications (use your own domain email or anything@resend.dev) |
-| `RESEND_TO_EMAIL` | Email address to receive notifications |
+The workflow is scheduled to check every 5 minutes. GitHub Actions scheduled runs can be delayed, so this is not an instant real-time guarantee.
 
-### 3. Set GitHub Variables
+## How it works
 
-Go to **Settings → Secrets and variables → Actions → Variables** and add:
+The workflow checks each movie separately, filters results for Broadway, and stores separate state files so the two movies do not overwrite each other's history. Telegram alerts are sent when a change is detected.
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `BMS_URL` | BookMyShow ticket page URL | `https://in.bookmyshow.com/movies/chennai/.../ET00123456` |
-| `BMS_DATES` | Dates to monitor (YYYYMMDD, comma-separated). Leave empty to auto-detect from URL. | `20260318,20260319` |
-| `BMS_THEATRE` | Filter by theatre name (substring match, comma-separated) | `PVR,IMAX` |
-| `BMS_TIME` | Filter by time period (comma-separated) | `evening,night` |
-
-**Time periods:** `morning` (6–12), `afternoon` (12–16), `evening` (16–19), `night` (19–24)
-
-### 4. Trigger the workflow
-
-Go to **Actions → BMS Ticket Checker** and click **Run workflow**, or wait for it to run automatically every 30 minutes.
-
-## Local Usage
-
-Requires Python 3.14+ and [uv](https://docs.astral.sh/uv/).
-
-```bash
-uv sync --frozen
-
-export BMS_URL="https://in.bookmyshow.com/movies/chennai/.../ET00123456"
-export BMS_DATES="20260318,20260319"
-export BMS_THEATRE="PVR"
-export BMS_TIME="evening,night"
-export RESEND_API_KEY="re_..."
-export RESEND_TO_EMAIL="you@example.com"
-export RESEND_TO_EMAIL="python@resend.dev"
-
-uv run main.py
-```
-
-## Notifications
-
-You'll receive an email when:
-- A new showtime is added
-- A date opens for booking
-- Seat availability changes (e.g. sold out → available)
-
-Emails show a summary of what changed and the current status of all monitored shows, grouped by theatre.
+The first successful run establishes the baseline; alerts are sent for changes detected on later runs.
